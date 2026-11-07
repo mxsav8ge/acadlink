@@ -25,6 +25,12 @@ To develop a platform that matches tutees with available peer tutors by subject 
 **Main CRUD resources (minimum):** Tutor profiles, Tutoring requests, Sessions  
 **Key feature beyond CRUD:** Match suggestions by subject and overlapping free time slots
 
+## Who can do what
+
+Tutees post requests and book sessions, and see only their own. Tutors set their subjects and free time and accept or
+decline requests sent to them. The adviser views all sessions and can deactivate a tutor. A tutor cannot be booked
+twice for the same time.
+
 ---
 
 ## Requirements for every IT304 system
