@@ -2,7 +2,7 @@
 
 **Developer:** Mica Joy Labis (BSIT-3D)
 
-### The problem in my own words
+### The problem
 
 First-year students at LCC sometimes have difficulty understanding programming and mathematics subjects. Upper-year students are willingly to help as tutors, but students often struggle to find someone because tutoring arrangements are usually made through group chats. AcadLink will provide a platform where students can find available tutors based on their requested subject and schedule.
 
