@@ -1,8 +1,11 @@
-# dependencies
+
+# Dependencies
 node_modules/
 frontend/node_modules/
+/vendor/
 
-# local secrets (never push these)
+# Local secrets (never push these)
+config.local.php
 api/config.local.php
 .env
 .env.*
@@ -10,6 +13,7 @@ api/config.local.php
 # OS / editor
 .DS_Store
 Thumbs.db
+desktop.ini
 .vscode/
 .idea/
 

@@ -1,5 +1,5 @@
 <?php
-// Shared helpers for every API file:  require __DIR__ . '/db.php';
+// Shared helpers for every API file:  require __DIR__ . '/_db.php';
 //
 // Database settings are loaded from ONE of these (first one found):
 //   1. ../../config.php        -> created for you on the server (staging and production).
