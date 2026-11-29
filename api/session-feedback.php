@@ -7,7 +7,37 @@ $user = require_auth(['tutee']);
 
 $method = $_SERVER['REQUEST_METHOD'];
 
-// POST: Submit feedback for a completed session
+
+// GET: Retrieve completed sessions without feedback
+if ($method === 'GET') {
+
+    $pdo = db();
+
+    $stmt = $pdo->prepare(
+        'SELECT
+            s.id AS session_id,
+            tutor.full_name AS tutor_name,
+            s.session_date,
+            s.start_time,
+            s.end_time
+         FROM sessions s
+         JOIN users tutor ON tutor.id = s.tutor_id
+         LEFT JOIN session_feedback sf
+            ON sf.session_id = s.id
+         WHERE s.tutee_id = ?
+         AND s.status = "completed"
+         AND sf.id IS NULL
+         ORDER BY s.session_date DESC, s.start_time DESC'
+    );
+
+    $stmt->execute([$user['id']]);
+
+    json_out([
+        'feedback_sessions' => $stmt->fetchAll()
+    ]);
+}
+
+// POST: Submit feedback
 if ($method === 'POST') {
 
     $data = json_in();

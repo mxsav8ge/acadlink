@@ -69,7 +69,11 @@ if ($method === 'GET') {
             "SELECT DISTINCT
                 u.id AS tutor_id,
                 u.full_name,
-                tp.bio
+                tp.bio,
+                ts.subject AS matched_subject,
+                ta.available_day,
+                ta.available_day,
+                ta.end_time AS available_end_time
              FROM users u
              JOIN tutor_profiles tp ON tp.user_id = u.id
              JOIN tutor_subjects ts ON ts.tutor_profile_id = tp.id
