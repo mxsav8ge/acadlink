@@ -1,44 +1,117 @@
-
 <?php
-require_once __DIR__ . '/_auth.php';
+require_once __DIR__ . '/lib/auth.php';
 
-// Only logged-in tutees can submit feedback.
-$user = require_auth(['tutee']);
+$user = require_auth(['tutee', 'tutor', 'adviser']);
 
 $method = $_SERVER['REQUEST_METHOD'];
 
-
-// GET: Retrieve completed sessions without feedback
+// GET: Role-based session feedback retrieval
 if ($method === 'GET') {
-
     $pdo = db();
 
-    $stmt = $pdo->prepare(
+    if ($user['role'] === 'tutee') {
+        $stmt = $pdo->prepare(
+            'SELECT
+                s.id AS session_id,
+                tutor.full_name AS tutor_name,
+                s.session_date,
+                s.start_time,
+                s.end_time
+             FROM sessions s
+             JOIN users tutor ON tutor.id = s.tutor_id
+             LEFT JOIN session_feedback sf
+                ON sf.session_id = s.id
+             WHERE s.tutee_id = ?
+             AND s.status = "completed"
+             AND sf.id IS NULL
+             ORDER BY s.session_date DESC, s.start_time DESC'
+        );
+        $stmt->execute([$user['id']]);
+        $pending = $stmt->fetchAll();
+
+        $stmt2 = $pdo->prepare(
+            'SELECT
+                sf.id,
+                sf.session_id,
+                sf.rating,
+                sf.comment,
+                sf.created_at,
+                tutor.full_name AS tutor_name,
+                s.session_date,
+                s.start_time,
+                s.end_time
+             FROM session_feedback sf
+             JOIN sessions s ON s.id = sf.session_id
+             JOIN users tutor ON tutor.id = s.tutor_id
+             WHERE sf.tutee_id = ?
+             ORDER BY sf.created_at DESC'
+        );
+        $stmt2->execute([$user['id']]);
+
+        json_out([
+            'feedback_sessions' => $pending,
+            'feedback_list' => $stmt2->fetchAll()
+        ]);
+    }
+
+    if ($user['role'] === 'tutor') {
+        $stmt = $pdo->prepare(
+            'SELECT
+                sf.id,
+                sf.session_id,
+                sf.rating,
+                sf.comment,
+                sf.created_at,
+                tutee.full_name AS tutee_name,
+                s.session_date,
+                s.start_time,
+                s.end_time
+             FROM session_feedback sf
+             JOIN sessions s ON s.id = sf.session_id
+             JOIN users tutee ON tutee.id = sf.tutee_id
+             WHERE s.tutor_id = ?
+             ORDER BY sf.created_at DESC'
+        );
+        $stmt->execute([$user['id']]);
+        $list = $stmt->fetchAll();
+
+        json_out([
+            'feedback_sessions' => [],
+            'feedback_list' => $list
+        ]);
+    }
+
+    // Adviser: view all submitted feedback
+    $stmt = $pdo->query(
         'SELECT
-            s.id AS session_id,
+            sf.id,
+            sf.session_id,
+            sf.rating,
+            sf.comment,
+            sf.created_at,
             tutor.full_name AS tutor_name,
+            tutee.full_name AS tutee_name,
             s.session_date,
             s.start_time,
             s.end_time
-         FROM sessions s
+         FROM session_feedback sf
+         JOIN sessions s ON s.id = sf.session_id
          JOIN users tutor ON tutor.id = s.tutor_id
-         LEFT JOIN session_feedback sf
-            ON sf.session_id = s.id
-         WHERE s.tutee_id = ?
-         AND s.status = "completed"
-         AND sf.id IS NULL
-         ORDER BY s.session_date DESC, s.start_time DESC'
+         JOIN users tutee ON tutee.id = sf.tutee_id
+         ORDER BY sf.created_at DESC'
     );
 
-    $stmt->execute([$user['id']]);
-
     json_out([
-        'feedback_sessions' => $stmt->fetchAll()
+        'feedback_sessions' => [],
+        'feedback_list' => $stmt->fetchAll()
     ]);
 }
 
-// POST: Submit feedback
+// POST: Submit feedback (tutees only)
 if ($method === 'POST') {
+    if ($user['role'] !== 'tutee') {
+        json_out(['error' => 'Only tutees can submit session feedback'], 403);
+    }
 
     $data = json_in();
 

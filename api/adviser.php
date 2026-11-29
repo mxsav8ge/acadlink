@@ -1,6 +1,6 @@
 
 <?php
-require_once __DIR__ . '/_auth.php';
+require_once __DIR__ . '/lib/auth.php';
 
 // Only advisers can access this endpoint.
 $user = require_auth(['adviser']);

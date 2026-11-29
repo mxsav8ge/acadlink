@@ -1,6 +1,6 @@
 
 <?php
-require __DIR__ . '/_auth.php';
+require __DIR__ . '/lib/auth.php';
 
 $user = require_auth();
 $pdo = db();
@@ -72,7 +72,7 @@ if ($method === 'GET') {
                 tp.bio,
                 ts.subject AS matched_subject,
                 ta.available_day,
-                ta.available_day,
+                ta.start_time AS available_start_time,
                 ta.end_time AS available_end_time
              FROM users u
              JOIN tutor_profiles tp ON tp.user_id = u.id

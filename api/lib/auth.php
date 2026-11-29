@@ -1,6 +1,6 @@
 
 <?php
-require_once __DIR__ . '/_db.php';
+require_once __DIR__ . '/db.php';
 
 function require_auth(array $allowed_roles = []): array
 {

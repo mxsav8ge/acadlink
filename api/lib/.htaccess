@@ -1,0 +1,2 @@
+# Block direct browser access to internal helper files
+Require all denied

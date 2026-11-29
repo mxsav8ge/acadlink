@@ -1,6 +1,6 @@
 
 <?php
-require __DIR__ . '/_db.php';
+require __DIR__ . '/lib/db.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     json_out(['error' => 'Method not allowed'], 405);

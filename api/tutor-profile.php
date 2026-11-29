@@ -1,6 +1,6 @@
 
 <?php
-require __DIR__ . '/_auth.php';
+require __DIR__ . '/lib/auth.php';
 
 $user = require_auth(['tutor']);
 

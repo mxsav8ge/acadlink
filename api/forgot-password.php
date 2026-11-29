@@ -1,7 +1,6 @@
-
 <?php
 
-require_once __DIR__ . '/_mailer.php';
+require_once __DIR__ . '/lib/mailer.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     json_out(['error' => 'Method not allowed'], 405);
@@ -59,10 +58,14 @@ try {
 
     $pdo->commit();
 
-    // Local reset page URL.
-    $resetUrl =
-        'http://localhost/it304-3d-labis-mica-joy/api/password-reset.php?token='
-        . urlencode($token);
+    // Build React reset-password URL dynamically (works locally, on staging, and in production).
+    $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+    if (!preg_match('#^https?://[a-zA-Z0-9.\-:]+$#', $origin)) {
+        $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+        $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+        $origin = $scheme . '://' . $host;
+    }
+    $resetUrl = rtrim($origin, '/') . '/reset-password?token=' . urlencode($token);
 
     // Send actual email.
     if (!send_password_reset_email(
