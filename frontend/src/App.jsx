@@ -131,6 +131,12 @@ export default function App() {
   }, [message]);
 
   useEffect(() => {
+    if (user) {
+      setProfileName(user.full_name || "");
+    }
+  }, [user]);
+
+  useEffect(() => {
     if (error) {
       pushToast("error", error);
     }
@@ -185,6 +191,18 @@ export default function App() {
   const [submittingFeedback, setSubmittingFeedback] = useState(null);
   const [feedbackRatings, setFeedbackRatings] = useState({});
   const [feedbackComments, setFeedbackComments] = useState({});
+
+  // Profile Settings states
+  const [profileName, setProfileName] = useState("");
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  // Manage Tutors states - Adviser only
+  const [managedTutors, setManagedTutors] = useState([]);
+  const [loadingTutors, setLoadingTutors] = useState(false);
+  const [tutorSearch, setTutorSearch] = useState("");
+  const [tutorFilter, setTutorFilter] = useState("all");
+  const [tutorView, setTutorView] = useState("cards");
+  const [deactivatingTutor, setDeactivatingTutor] = useState(null);
 
   // Get the menu for the logged-in user's role.
   const menuItems = user ? roleMenus[user.role] || [] : [];
@@ -338,6 +356,33 @@ export default function App() {
     loadFeedbackSessions();
   }, [user, activeSection]);
 
+  // Load tutor accounts only when an Adviser opens Manage Tutors.
+  useEffect(() => {
+    if (
+      !user ||
+      user.role !== "adviser" ||
+      activeSection !== "manage-tutors"
+    ) {
+      return;
+    }
+
+    async function loadTutors() {
+      setError("");
+      setLoadingTutors(true);
+
+      try {
+        const result = await api.get("adviser.php");
+        setManagedTutors(result.tutors || []);
+      } catch (e) {
+        setError(e.message);
+      } finally {
+        setLoadingTutors(false);
+      }
+    }
+
+    loadTutors();
+  }, [user, activeSection]);
+
   // Sync browser back/forward buttons with app state.
   useEffect(() => {
     function handlePopState() {
@@ -432,6 +477,59 @@ export default function App() {
     const nextPath = section === "overview" ? "/dashboard" : `/dashboard/${section}`;
     if (window.location.pathname !== nextPath) {
       window.history.pushState({}, "", nextPath);
+    }
+  }
+
+  async function deactivateTutor(tutor) {
+    setError("");
+    setMessage("");
+    setDeactivatingTutor(tutor.id);
+
+    try {
+      await api.patch("adviser.php", { tutor_id: tutor.id });
+      setManagedTutors((current) =>
+        current.map((item) =>
+          item.id === tutor.id
+            ? {
+                ...item,
+                account_status: "deactivated",
+                profile_status: "inactive",
+              }
+            : item,
+        ),
+      );
+      setMessage(`${tutor.full_name} was deactivated successfully.`);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setDeactivatingTutor(null);
+    }
+  }
+
+  async function handleProfileSave(e) {
+    e.preventDefault();
+
+    const nextName = profileName.trim();
+    if (!nextName) {
+      setError("Full name is required.");
+      return;
+    }
+
+    setError("");
+    setMessage("");
+    setSavingProfile(true);
+
+    try {
+      const result = await api.patch("me.php", { full_name: nextName });
+      if (result.user) {
+        setUser(result.user);
+        setProfileName(result.user.full_name);
+      }
+      setMessage(result.message || "Profile updated successfully.");
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setSavingProfile(false);
     }
   }
 
@@ -2087,6 +2185,32 @@ export default function App() {
 
     // ADVISER: MANAGE TUTORS
     if (user.role === "adviser" && activeSection === "manage-tutors") {
+      const activeTutorCount = managedTutors.filter(
+        (tutor) =>
+          tutor.account_status !== "deactivated" &&
+          tutor.profile_status !== "inactive",
+      ).length;
+      const inactiveTutorCount = managedTutors.length - activeTutorCount;
+      const normalizedTutorSearch = tutorSearch.trim().toLowerCase();
+      const filteredTutors = managedTutors
+        .filter((tutor) => {
+          const isActive =
+            tutor.account_status !== "deactivated" &&
+            tutor.profile_status !== "inactive";
+          if (tutorFilter === "active" && !isActive) return false;
+          if (tutorFilter === "inactive" && isActive) return false;
+          if (!normalizedTutorSearch) return true;
+
+          return [tutor.full_name, tutor.email, tutor.subjects, tutor.bio]
+            .some((value) =>
+              String(value || "").toLowerCase().includes(normalizedTutorSearch),
+            );
+        })
+        .slice()
+        .sort((a, b) =>
+          String(a.full_name || "").localeCompare(String(b.full_name || "")),
+        );
+
       return (
         <>
           <div className="page-heading">
@@ -2095,9 +2219,235 @@ export default function App() {
             <p>View and manage tutor accounts.</p>
           </div>
 
-          <section className="content-panel">
-            <h2>Tutor Management</h2>
-            <p>Tutor accounts and management options will be displayed here.</p>
+          <div className="session-summary-grid tutor-summary-grid">
+            <div className="session-summary-card">
+              <div className="session-summary-icon total-icon">01</div>
+              <div>
+                <span>Total Tutors</span>
+                <strong>{managedTutors.length}</strong>
+                <small>Registered accounts</small>
+              </div>
+            </div>
+            <div className="session-summary-card">
+              <div className="session-summary-icon completed-icon">02</div>
+              <div>
+                <span>Active</span>
+                <strong>{activeTutorCount}</strong>
+                <small>Available tutors</small>
+              </div>
+            </div>
+            <div className="session-summary-card">
+              <div className="session-summary-icon cancelled-icon">03</div>
+              <div>
+                <span>Inactive</span>
+                <strong>{inactiveTutorCount}</strong>
+                <small>Deactivated accounts</small>
+              </div>
+            </div>
+          </div>
+
+          <section className="session-list-panel">
+            <div className="sessions-toolbar tutor-toolbar">
+              <div className="incoming-filters" role="tablist" aria-label="Filter tutors">
+                {[
+                  { id: "all", label: "All", count: managedTutors.length },
+                  { id: "active", label: "Active", count: activeTutorCount },
+                  { id: "inactive", label: "Inactive", count: inactiveTutorCount },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={tutorFilter === tab.id}
+                    className={`incoming-filter-pill ${
+                      tutorFilter === tab.id ? "active" : ""
+                    }`}
+                    onClick={() => setTutorFilter(tab.id)}
+                  >
+                    <span>{tab.label}</span>
+                    <span className="incoming-filter-count">{tab.count}</span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="sessions-controls">
+                <label className="tutor-search">
+                  <Search size={15} />
+                  <input
+                    type="search"
+                    value={tutorSearch}
+                    onChange={(e) => setTutorSearch(e.target.value)}
+                    placeholder="Search tutors..."
+                    aria-label="Search tutors"
+                  />
+                </label>
+
+                <div className="view-toggle" role="group" aria-label="View mode">
+                  <button
+                    type="button"
+                    className={`view-toggle-btn ${tutorView === "cards" ? "active" : ""}`}
+                    onClick={() => setTutorView("cards")}
+                    title="Cards view"
+                  >
+                    <LayoutGrid size={15} />
+                    <span>Cards</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`view-toggle-btn ${tutorView === "table" ? "active" : ""}`}
+                    onClick={() => setTutorView("table")}
+                    title="Table view"
+                  >
+                    <Table2 size={15} />
+                    <span>Table</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {loadingTutors ? (
+              <div className="incoming-empty">
+                <p className="loading-text">Loading tutors...</p>
+              </div>
+            ) : filteredTutors.length === 0 ? (
+              <div className="incoming-empty">
+                <div className="incoming-empty-icon">
+                  <Users size={22} />
+                </div>
+                <h2>No tutors found</h2>
+                <p>
+                  {normalizedTutorSearch
+                    ? "Try a different tutor name, email, subject, or bio."
+                    : "Tutor accounts will appear here when they are registered."}
+                </p>
+              </div>
+            ) : tutorView === "cards" ? (
+              <div className="sessions-card-grid tutor-card-grid">
+                {filteredTutors.map((tutor) => {
+                  const isActive =
+                    tutor.account_status !== "deactivated" &&
+                    tutor.profile_status !== "inactive";
+                  return (
+                    <article className="session-card-min tutor-card" key={tutor.id}>
+                      <div className="session-card-min-top">
+                        <span className="session-id-tag">TUTOR #{tutor.id}</span>
+                        <span
+                          className={`incoming-status ${
+                            isActive ? "status-accepted" : "status-declined"
+                          }`}
+                        >
+                          {isActive ? "Active" : "Inactive"}
+                        </span>
+                      </div>
+                      <h3 className="session-card-min-title">{tutor.full_name}</h3>
+                      <p className="tutor-email">{tutor.email}</p>
+                      <div className="tutor-subjects">
+                        {tutor.subjects
+                          ? tutor.subjects.split(", ").map((subject) => (
+                              <span key={subject}>{subject}</span>
+                            ))
+                          : <span>No subjects listed</span>}
+                      </div>
+                      {tutor.bio && <p className="tutor-bio">{tutor.bio}</p>}
+                      <div className="tutor-card-stats">
+                        <div>
+                          <strong>{Number(tutor.total_sessions || 0)}</strong>
+                          <span>Total sessions</span>
+                        </div>
+                        <div>
+                          <strong>{Number(tutor.completed_sessions || 0)}</strong>
+                          <span>Completed</span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-danger-outline tutor-action"
+                        disabled={!isActive || deactivatingTutor === tutor.id}
+                        onClick={() =>
+                          setConfirmDialog({
+                            title: `Deactivate ${tutor.full_name}?`,
+                            description:
+                              "This will deactivate the tutor account and profile. The tutor will no longer be available for matching.",
+                            confirmLabel: "Deactivate Tutor",
+                            cancelLabel: "Cancel",
+                            danger: true,
+                            onConfirm: () => deactivateTutor(tutor),
+                          })
+                        }
+                      >
+                        {deactivatingTutor === tutor.id
+                          ? "Deactivating..."
+                          : isActive
+                            ? "Deactivate"
+                            : "Already inactive"}
+                      </button>
+                    </article>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="sessions-table-wrap">
+                <table className="sessions-table tutor-table">
+                  <thead>
+                    <tr>
+                      <th>Tutor</th>
+                      <th>Subjects</th>
+                      <th>Status</th>
+                      <th>Sessions</th>
+                      <th>Completed</th>
+                      <th aria-label="Actions"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredTutors.map((tutor) => {
+                      const isActive =
+                        tutor.account_status !== "deactivated" &&
+                        tutor.profile_status !== "inactive";
+                      return (
+                        <tr key={tutor.id}>
+                          <td>
+                            <strong className="tutor-table-name">{tutor.full_name}</strong>
+                            <span className="tutor-table-email">{tutor.email}</span>
+                          </td>
+                          <td>{tutor.subjects || "None"}</td>
+                          <td>
+                            <span
+                              className={`incoming-status ${
+                                isActive ? "status-accepted" : "status-declined"
+                              }`}
+                            >
+                              {isActive ? "Active" : "Inactive"}
+                            </span>
+                          </td>
+                          <td>{Number(tutor.total_sessions || 0)}</td>
+                          <td>{Number(tutor.completed_sessions || 0)}</td>
+                          <td>
+                            <button
+                              type="button"
+                              className="btn-danger-outline table-action"
+                              disabled={!isActive || deactivatingTutor === tutor.id}
+                              onClick={() =>
+                                setConfirmDialog({
+                                  title: `Deactivate ${tutor.full_name}?`,
+                                  description:
+                                    "This will deactivate the tutor account and profile. The tutor will no longer be available for matching.",
+                                  confirmLabel: "Deactivate Tutor",
+                                  cancelLabel: "Cancel",
+                                  danger: true,
+                                  onConfirm: () => deactivateTutor(tutor),
+                                })
+                              }
+                            >
+                              {deactivatingTutor === tutor.id ? "..." : "Deactivate"}
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </section>
         </>
       );
@@ -2666,41 +3016,104 @@ export default function App() {
 
     // SHARED: PROFILE SETTINGS
     if (activeSection === "profile") {
+      const initials = user.full_name
+        ?.split(" ")
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part.charAt(0).toUpperCase())
+        .join("");
+
       return (
         <>
           <div className="page-heading">
-            <p className="eyebrow">ACCOUNT</p>
+            <p className="eyebrow">ACCOUNT SETTINGS</p>
             <h1>Profile Settings</h1>
-            <p>View your AcadLink account information.</p>
+            <p>Manage your personal account information.</p>
           </div>
 
-          <section className="content-panel profile-panel">
-            <div className="profile-avatar">
-              {user.full_name?.charAt(0).toUpperCase()}
-            </div>
+          <div className="profile-layout">
+            <aside className="profile-summary-card">
+              <div className="profile-summary-avatar">{initials || "U"}</div>
+              <h2>{user.full_name}</h2>
+              <p>{user.email}</p>
+              <span className="profile-role-pill capitalize">{user.role}</span>
 
-            <div className="profile-details">
-              <div>
-                <span>Full name</span>
-                <strong>{user.full_name}</strong>
+              <div className="profile-summary-meta">
+                <div>
+                  <span>Account status</span>
+                  <strong>
+                    <span className="profile-status-dot" />
+                    Active
+                  </strong>
+                </div>
+                <div>
+                  <span>User ID</span>
+                  <strong className="mono-cell">#{user.id}</strong>
+                </div>
+              </div>
+            </aside>
+
+            <section className="profile-edit-panel">
+              <div className="profile-edit-header">
+                <div>
+                  <h2>Personal Information</h2>
+                  <p>Update the details associated with your account.</p>
+                </div>
               </div>
 
-              <div>
-                <span>Email address</span>
-                <strong>{user.email}</strong>
-              </div>
+              <form className="profile-edit-form" onSubmit={handleProfileSave}>
+                <div className="profile-form-grid">
+                  <label className="profile-form-field">
+                    <span>Full name</span>
+                    <input
+                      type="text"
+                      value={profileName}
+                      onChange={(e) => setProfileName(e.target.value)}
+                      maxLength={100}
+                      placeholder="Enter your full name"
+                    />
+                  </label>
 
-              <div>
-                <span>Account type</span>
-                <strong className="capitalize">{user.role}</strong>
-              </div>
-            </div>
+                  <label className="profile-form-field">
+                    <span>Email address</span>
+                    <input type="email" value={user.email} disabled />
+                    <small>Email addresses cannot be changed.</small>
+                  </label>
 
-            <p className="section-notice">
-              Profile editing and optional profile picture upload will be added
-              in a later step.
-            </p>
-          </section>
+                  <label className="profile-form-field">
+                    <span>Account type</span>
+                    <input
+                      type="text"
+                      value={user.role}
+                      disabled
+                      className="capitalize"
+                    />
+                  </label>
+                </div>
+
+                <div className="profile-form-actions">
+                  <button
+                    type="button"
+                    className="btn-minimal-secondary"
+                    disabled={savingProfile}
+                    onClick={() => setProfileName(user.full_name || "")}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn-minimal-primary"
+                    disabled={
+                      savingProfile ||
+                      profileName.trim() === String(user.full_name || "")
+                    }
+                  >
+                    {savingProfile ? "Saving..." : "Save Changes"}
+                  </button>
+                </div>
+              </form>
+            </section>
+          </div>
         </>
       );
     }
@@ -2900,7 +3313,9 @@ export default function App() {
           </header>
 
           <div className="dashboard-content">
-            {renderDashboardContent()}
+            <div key={activeSection} className="dashboard-page-content">
+              {renderDashboardContent()}
+            </div>
           </div>
         </section>
       </main>

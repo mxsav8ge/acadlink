@@ -3,9 +3,9 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1
--- Generation Time: Nov 29, 2026 at 05:16 PM
+-- Generation Time: Dec 02, 2026 at 01:22 AM
 -- Server version: 10.4.32-MariaDB
--- PHP Version: 8.0.30
+-- PHP Version: 8.2.12
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 START TRANSACTION;
@@ -237,11 +237,11 @@ CREATE TABLE `users` (
 --
 
 INSERT INTO `users` (`id`, `full_name`, `email`, `password`, `role`, `status`, `created_at`) VALUES
-(1, 'Alex Tutee', 'tutee@acadlink.com', '$2y$10$s/AKAvMWTzQIqhs5HDzFxOaWKYRe.xMSFi.RvSfqExwesJJKm4Rc2', 'tutee', 'active', '2026-11-24 08:58:19'),
+(1, 'Alex Tutee', 'tutee@ismeye.site', '$2y$10$s/AKAvMWTzQIqhs5HDzFxOaWKYRe.xMSFi.RvSfqExwesJJKm4Rc2', 'tutee', 'active', '2026-11-24 08:58:19'),
 (2, 'Jamie Tutor', 'tutor1@ismeye.site', '$2y$10$tnUONjSPjHh0VjfXCSJvKOc27Bny5SlHrzJBHPhRu3n5vRWRl14au', 'tutor', 'active', '2026-11-24 08:58:19'),
 (3, 'Taylor Tutor', 'tutor2@ismeye.site', '$2y$10$GRGshKTLdZLocU3LqxkrAuFeTt4ZWsVRuBstBIxRFkOGA.6d5T0ce', 'tutor', 'active', '2026-11-24 08:58:19'),
 (4, 'Morgan Adviser', 'adviser@ismeye.site', '$2y$10$XoRFsAxO9Tt2nW504jdCZu2P0YA07QMMa.lpeq8RpV1x0Q9vX9m3W', 'adviser', 'active', '2026-11-24 08:58:19'),
-(5, 'Test Student', 'teststudent@acadlink.com', '$2y$10$1cyvLdhmTDucvftZ7m743emhAoJ3rjfhhLNUwdP8wIYsFenyGoXCS', 'tutee', 'active', '2026-11-24 09:19:21'),
+(5, 'Test Student', 'teststudent@ismeye.site', '$2y$10$1cyvLdhmTDucvftZ7m743emhAoJ3rjfhhLNUwdP8wIYsFenyGoXCS', 'tutee', 'active', '2026-11-24 09:19:21'),
 (6, 'Test Tutor', 'testtutor@ismeye.site', '$2y$10$9FBa0e6eU2P8IIw7WT903OzzLlCgfG2/qBoxjCy6gk381ilASyQRK', 'tutor', 'deactivated', '2026-11-24 09:45:13');
 
 --

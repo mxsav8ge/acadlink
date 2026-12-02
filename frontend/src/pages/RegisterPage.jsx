@@ -58,99 +58,114 @@ export default function RegisterPage({ onRegisterSuccess, onNavigate, onToast })
         </button>
       </div>
 
-      <section className="auth-container auth-minimal-card">
-        <button
-          type="button"
-          className="auth-brand auth-brand-btn"
-          onClick={() => onNavigate("home")}
-        >
-          <img src={logoImg} alt="AcadLink logo" className="auth-logo-icon" />
-          <span className="brand-wordmark">AcadLink</span>
-        </button>
+      <section className="auth-container auth-minimal-card auth-split-card">
+        <aside className="auth-welcome-panel">
+          <button
+            type="button"
+            className="auth-brand auth-brand-btn auth-split-brand"
+            onClick={() => onNavigate("home")}
+          >
+            <img src={logoImg} alt="AcadLink logo" className="auth-logo-icon" />
+            <span className="brand-wordmark">AcadLink</span>
+          </button>
+          <div className="auth-welcome-copy">
+            <p className="auth-welcome-eyebrow">PEER LEARNING, TOGETHER</p>
+            <h2>Find your people.</h2>
+            <p>
+              Join a welcoming campus community where students learn and grow
+              together.
+            </p>
+          </div>
+          <div className="auth-welcome-decoration" aria-hidden="true" />
+        </aside>
 
-        <div className="auth-heading">
-          <h1>Create account</h1>
-          <p className="description">
-            Join AcadLink as a tutee or peer tutor.
-          </p>
-        </div>
-
-        <form onSubmit={handleSubmit} className="auth-form">
-          <div className="form-group">
-            <label htmlFor="register-name">Full name</label>
-            <input
-              id="register-name"
-              type="text"
-              placeholder="Jane Doe"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              maxLength={100}
-              autoComplete="name"
-              required
-            />
+        <div className="auth-form-panel">
+          <div className="auth-heading">
+            <h1>Create account</h1>
+            <p className="description">
+              Join AcadLink as a tutee or peer tutor.
+            </p>
           </div>
 
-          <div className="form-group">
-            <label htmlFor="register-email">Email</label>
-            <input
-              id="register-email"
-              type="email"
-              placeholder="you@lcc.edu.ph"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              autoComplete="email"
-              required
-            />
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="register-role">Role</label>
-            <select
-              id="register-role"
-              value={role}
-              onChange={(e) => setRole(e.target.value)}
-            >
-              <option value="tutee">Tutee</option>
-              <option value="tutor">Tutor</option>
-            </select>
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="register-password">Password</label>
-            <div className="password-wrapper">
+          <form onSubmit={handleSubmit} className="auth-form">
+            <div className="form-group">
+              <label htmlFor="register-name">Full name</label>
               <input
-                id="register-password"
-                type={showPassword ? "text" : "password"}
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                minLength={8}
-                autoComplete="new-password"
+                id="register-name"
+                type="text"
+                placeholder="Jane Doe"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                maxLength={100}
+                autoComplete="name"
                 required
               />
-
-              <button
-                type="button"
-                className="password-toggle"
-                onClick={() => setShowPassword(!showPassword)}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-              >
-                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
             </div>
-            <small>At least 8 characters.</small>
+
+            <div className="form-group">
+              <label htmlFor="register-email">Email</label>
+              <input
+                id="register-email"
+                type="email"
+                placeholder="you@lcc.edu.ph"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                autoComplete="email"
+                required
+              />
+            </div>
+
+            <div className="register-form-row">
+              <div className="form-group">
+                <label htmlFor="register-role">Role</label>
+                <select
+                  id="register-role"
+                  value={role}
+                  onChange={(e) => setRole(e.target.value)}
+                >
+                  <option value="tutee">Tutee</option>
+                  <option value="tutor">Tutor</option>
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="register-password">Password</label>
+                <div className="password-wrapper">
+                  <input
+                    id="register-password"
+                    type={showPassword ? "text" : "password"}
+                    placeholder="••••••••"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    minLength={8}
+                    autoComplete="new-password"
+                    required
+                  />
+
+                  <button
+                    type="button"
+                    className="password-toggle"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+                <small>At least 8 characters.</small>
+              </div>
+            </div>
+
+            <button type="submit" className="primary-button" disabled={loading}>
+              {loading ? "Please wait..." : "Create account"}
+            </button>
+          </form>
+
+          <div className="auth-footer">
+            Already have an account?{" "}
+            <button type="button" onClick={() => onNavigate("login")}>
+              Sign in
+            </button>
           </div>
-
-          <button type="submit" className="primary-button" disabled={loading}>
-            {loading ? "Please wait..." : "Create account"}
-          </button>
-        </form>
-
-        <div className="auth-footer">
-          Already have an account?{" "}
-          <button type="button" onClick={() => onNavigate("login")}>
-            Sign in
-          </button>
         </div>
       </section>
     </main>

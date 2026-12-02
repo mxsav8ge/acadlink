@@ -21,10 +21,16 @@ if ($method === 'GET') {
             u.status AS account_status,
             tp.id AS tutor_profile_id,
             tp.bio,
-            tp.status AS profile_status
+            tp.status AS profile_status,
+            GROUP_CONCAT(DISTINCT ts.subject ORDER BY ts.subject SEPARATOR ", ") AS subjects,
+            (SELECT COUNT(*) FROM sessions s WHERE s.tutor_id = u.id) AS total_sessions,
+            (SELECT COUNT(*) FROM sessions s WHERE s.tutor_id = u.id AND s.status = "completed") AS completed_sessions
          FROM users u
          LEFT JOIN tutor_profiles tp ON tp.user_id = u.id
+         LEFT JOIN tutor_subjects ts ON ts.tutor_profile_id = tp.id
          WHERE u.role = ?
+         GROUP BY u.id, u.full_name, u.email, u.status,
+                  tp.id, tp.bio, tp.status
          ORDER BY u.full_name ASC'
     );
 
