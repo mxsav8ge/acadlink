@@ -1,20 +1,32 @@
 <?php
 // Shared helpers for every API file:  require __DIR__ . '/_db.php';
 //
-// Database settings are loaded from ONE of these (first one found):
-//   1. ../../config.php        -> created for you on the server (staging and production).
-//                                 Never commit your own config.php there.
-//   2. config.local.php        -> YOUR laptop. Copy config.local.example.php to config.local.php
-//                                 and edit it. It is in .gitignore, so it never gets pushed.
+// Database settings are loaded from the server config when available, or from
+// config.local.php for local development. Never commit either config file.
 
 declare(strict_types=1);
 
 function load_config(): array {
-    $server = __DIR__ . '/../../config.php';
-    if (is_file($server)) return require $server;
+    $serverConfigs = [
+        __DIR__ . '/../../../config.php',
+        __DIR__ . '/../../config.php',
+    ];
+
+    foreach ($serverConfigs as $serverConfig) {
+        if (is_file($serverConfig)) {
+            return require $serverConfig;
+        }
+    }
+
     $local = __DIR__ . '/../config.local.php';
-    if (is_file($local)) return require $local;
-    json_out(['error' => 'No database config. Copy api/config.local.example.php to api/config.local.php'], 500);
+    if (is_file($local)) {
+        return require $local;
+    }
+
+    error_log('Database configuration file was not found.');
+    json_out([
+        'error' => 'Database configuration is unavailable on this server.'
+    ], 500);
 }
 
 function db(): PDO {
