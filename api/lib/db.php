@@ -10,7 +10,7 @@
 declare(strict_types=1);
 
 function load_config(): array {
-    $server = __DIR__ . '/../../../config.php';
+    $server = __DIR__ . '/../../config.php';
     if (is_file($server)) return require $server;
     $local = __DIR__ . '/../config.local.php';
     if (is_file($local)) return require $local;
