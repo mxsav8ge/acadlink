@@ -10,13 +10,7 @@ return [
     'db_user' => 'root',
     'db_pass' => '',
 
-    // Gmail SMTP settings
-    'smtp_host' => 'smtp.gmail.com',
-    'smtp_port' => 587,
-    'smtp_username' => 'YOUR_GMAIL_ADDRESS@gmail.com',
-    'smtp_password' => 'YOUR_GMAIL_APP_PASSWORD',
-
-    // AcadLink sender information
+    // Sender identity for PHP mail() (the host must provide mail transport)
     'smtp_from_email' => 'acadlink@ismeye.site',
     'smtp_from_name' => 'AcadLink',
 ];

@@ -83,7 +83,7 @@ Enforcing these checks in PHP (not only in React) guarantees that double-booking
 
 ## Additional Features
 
-- **Forgot & Reset Password:** Registered users can request a secure, time-limited, single-use password reset link delivered by email and set a new password in React (`/forgot-password` → `/reset-password`).
+- **Forgot & Reset Password:** Registered users can request a secure, time-limited, single-use password reset link delivered through PHP `mail()` and set a new password in React (`/forgot-password` → `/reset-password`). The hosting provider must have outbound mail configured; no Composer package is required.
 - **Interactive Schedule Calendar & Break Management:** Tutors can view a month calendar with 1-hour day slots showing available hours, breaks, pending requests (with inline Accept), and booked sessions, plus multi-day slot/break modals and one-click Day Off.
 - **Flexible Session Views & Global Toasts:** Sessions support Cards (default) and Table views with status filtering and sorting, paired with global toast notifications across all actions.
 
@@ -118,7 +118,7 @@ it304-3d-labis-mica-joy/
 │   │   ├── .htaccess
 │   │   ├── auth.php              # Session & role guards
 │   │   ├── db.php                # PDO connection & JSON helpers
-│   │   └── mailer.php            # PHPMailer password reset delivery
+│   │   └── mailer.php            # PHP mail() password reset delivery
 │   ├── config.local.example.php  # Copy to config.local.php (gitignored)
 │   ├── adviser.php
 │   ├── forgot-password.php
