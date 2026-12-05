@@ -102,9 +102,30 @@ export default function App() {
   const [sessionView, setSessionView] = useState("cards");
   const [sessionFilter, setSessionFilter] = useState("all");
   const [sessionSort, setSessionSort] = useState("newest");
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth > 900);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const accountMenuRef = useRef(null);
+  const sidebarToggleRef = useRef(null);
+
+  function closeSidebar() {
+    sidebarToggleRef.current?.focus();
+    setSidebarOpen(false);
+  }
+
+  useEffect(() => {
+    let isMobile = window.innerWidth <= 900;
+
+    function handleResize() {
+      const nextIsMobile = window.innerWidth <= 900;
+      if (nextIsMobile === isMobile) return;
+      isMobile = nextIsMobile;
+      if (nextIsMobile) sidebarToggleRef.current?.focus();
+      setSidebarOpen(!nextIsMobile);
+    }
+
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
 
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -3131,7 +3152,12 @@ export default function App() {
     return (
       <>
       <main className={`app-dashboard ${sidebarOpen ? "" : "sidebar-hidden"}`}>
-        <aside className="sidebar" aria-hidden={!sidebarOpen}>
+        <aside
+          id="dashboard-navigation"
+          className="sidebar"
+          aria-hidden={!sidebarOpen}
+          inert={!sidebarOpen}
+        >
           <a
             className="sidebar-brand"
             href="#"
@@ -3143,6 +3169,14 @@ export default function App() {
             <img src={logoImg} alt="AcadLink logo" className="sidebar-logo-img" />
             <span>AcadLink</span>
           </a>
+          <button
+            type="button"
+            className="sidebar-mobile-close"
+            aria-label="Close navigation menu"
+            onClick={closeSidebar}
+          >
+            <X size={18} />
+          </button>
 
           <div className="sidebar-label">MENU</div>
 
@@ -3162,7 +3196,10 @@ export default function App() {
                   className={`nav-item ${
                     activeSection === item.id ? "active" : ""
                   }`}
-                  onClick={() => changeSection(item.id)}
+                  onClick={() => {
+                    changeSection(item.id);
+                    if (window.innerWidth <= 900) closeSidebar();
+                  }}
                 >
                   <span className="nav-icon">
                     <Icon size={17} />
@@ -3179,6 +3216,15 @@ export default function App() {
           </nav>
         </aside>
 
+        {sidebarOpen && (
+          <button
+            type="button"
+            className="sidebar-backdrop"
+            aria-label="Close navigation menu"
+            onClick={closeSidebar}
+          />
+        )}
+
         <section className="dashboard-main">
           <header className="dashboard-topbar">
             <div className="topbar-left">
@@ -3186,8 +3232,11 @@ export default function App() {
                 type="button"
                 className="topbar-icon-btn"
                 onClick={() => setSidebarOpen((prev) => !prev)}
+                ref={sidebarToggleRef}
                 title={sidebarOpen ? "Hide sidebar" : "Show sidebar"}
                 aria-label={sidebarOpen ? "Hide sidebar" : "Show sidebar"}
+                aria-controls="dashboard-navigation"
+                aria-expanded={sidebarOpen}
               >
                 {sidebarOpen ? (
                   <PanelLeftClose size={16} />
