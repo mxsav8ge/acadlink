@@ -7,6 +7,8 @@ import {
   ChevronDown,
   Clock,
   Coffee,
+  Eye,
+  EyeOff,
   Home,
   Inbox,
   LayoutDashboard,
@@ -158,6 +160,32 @@ export default function App() {
   }, [user]);
 
   useEffect(() => {
+    if (!user || activeSection !== "profile") return undefined;
+    let active = true;
+    setLoadingSecurityQuestion(true);
+
+    api.get("security-question.php")
+      .then((result) => {
+        if (!active) return;
+        setSecurityQuestionOptions(result.questions || []);
+        setSelectedSecurityQuestion(
+          result.question || result.questions?.[0] || "",
+        );
+        setSecurityQuestionConfigured(Boolean(result.configured));
+      })
+      .catch((err) => {
+        if (active) setError(err.message);
+      })
+      .finally(() => {
+        if (active) setLoadingSecurityQuestion(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [user, activeSection]);
+
+  useEffect(() => {
     if (error) {
       pushToast("error", error);
     }
@@ -216,6 +244,15 @@ export default function App() {
   // Profile Settings states
   const [profileName, setProfileName] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
+  const [securityQuestionOptions, setSecurityQuestionOptions] = useState([]);
+  const [selectedSecurityQuestion, setSelectedSecurityQuestion] = useState("");
+  const [securityAnswer, setSecurityAnswer] = useState("");
+  const [securityCurrentPassword, setSecurityCurrentPassword] = useState("");
+  const [showSecurityAnswer, setShowSecurityAnswer] = useState(false);
+  const [showSecurityCurrentPassword, setShowSecurityCurrentPassword] = useState(false);
+  const [securityQuestionConfigured, setSecurityQuestionConfigured] = useState(false);
+  const [loadingSecurityQuestion, setLoadingSecurityQuestion] = useState(false);
+  const [savingSecurityQuestion, setSavingSecurityQuestion] = useState(false);
 
   // Manage Tutors states - Adviser only
   const [managedTutors, setManagedTutors] = useState([]);
@@ -551,6 +588,31 @@ export default function App() {
       setError(e.message);
     } finally {
       setSavingProfile(false);
+    }
+  }
+
+  async function handleSecurityQuestionSave(e) {
+    e.preventDefault();
+
+    setError("");
+    setMessage("");
+    setSavingSecurityQuestion(true);
+
+    try {
+      const result = await api.post("security-question.php", {
+        question: selectedSecurityQuestion,
+        answer: securityAnswer,
+        current_password: securityCurrentPassword,
+      });
+      setSecurityCurrentPassword("");
+      setShowSecurityCurrentPassword(false);
+      setShowSecurityAnswer(true);
+      setSecurityQuestionConfigured(true);
+      setMessage(result.message || "Security question saved.");
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setSavingSecurityQuestion(false);
     }
   }
 
@@ -3133,6 +3195,134 @@ export default function App() {
                   </button>
                 </div>
               </form>
+            </section>
+
+            <section className="profile-security-panel">
+              <div className="profile-edit-header">
+                <div>
+                  <h2>Password Recovery</h2>
+                  <p>
+                    {securityQuestionConfigured
+                      ? "Update your recovery question or answer."
+                      : "Set a security question so you can recover your account if you forget your password."}
+                  </p>
+                </div>
+              </div>
+
+              {loadingSecurityQuestion ? (
+                <p className="profile-security-note">Loading recovery settings...</p>
+              ) : (
+                <form
+                  className="profile-edit-form"
+                  onSubmit={handleSecurityQuestionSave}
+                >
+                  <div className="profile-form-grid">
+                    <label className="profile-form-field">
+                      <span>Security question</span>
+                      <select
+                        value={selectedSecurityQuestion}
+                        onChange={(e) =>
+                          setSelectedSecurityQuestion(e.target.value)
+                        }
+                        required
+                      >
+                        {securityQuestionOptions.map((question) => (
+                          <option key={question} value={question}>
+                            {question}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <div className="profile-form-field">
+                      <label htmlFor="security-question-answer">Answer</label>
+                      <div className="password-wrapper">
+                        <input
+                          id="security-question-answer"
+                          type={showSecurityAnswer ? "text" : "password"}
+                          value={securityAnswer}
+                          onChange={(e) => setSecurityAnswer(e.target.value)}
+                          minLength={2}
+                          maxLength={200}
+                          autoComplete="off"
+                          required
+                        />
+                        <button
+                          type="button"
+                          className="password-toggle"
+                          onClick={() =>
+                            setShowSecurityAnswer((visible) => !visible)
+                          }
+                          aria-label={
+                            showSecurityAnswer ? "Hide answer" : "Show answer"
+                          }
+                        >
+                          {showSecurityAnswer ? (
+                            <EyeOff size={16} />
+                          ) : (
+                            <Eye size={16} />
+                          )}
+                        </button>
+                      </div>
+                      <small>
+                        Stored as a secure hash; the entered answer stays visible
+                        here after saving.
+                      </small>
+                    </div>
+
+                    <div className="profile-form-field">
+                      <label htmlFor="security-current-password">
+                        Current password
+                      </label>
+                      <div className="password-wrapper">
+                        <input
+                          id="security-current-password"
+                          type={
+                            showSecurityCurrentPassword ? "text" : "password"
+                          }
+                          value={securityCurrentPassword}
+                          onChange={(e) =>
+                            setSecurityCurrentPassword(e.target.value)
+                          }
+                          autoComplete="current-password"
+                          required
+                        />
+                        <button
+                          type="button"
+                          className="password-toggle"
+                          onClick={() =>
+                            setShowSecurityCurrentPassword((visible) => !visible)
+                          }
+                          aria-label={
+                            showSecurityCurrentPassword
+                              ? "Hide password"
+                              : "Show password"
+                          }
+                        >
+                          {showSecurityCurrentPassword ? (
+                            <EyeOff size={16} />
+                          ) : (
+                            <Eye size={16} />
+                          )}
+                        </button>
+                      </div>
+                      <small>Required to confirm this change.</small>
+                    </div>
+                  </div>
+
+                  <div className="profile-form-actions">
+                    <button
+                      type="submit"
+                      className="btn-minimal-primary"
+                      disabled={savingSecurityQuestion}
+                    >
+                      {savingSecurityQuestion
+                        ? "Saving..."
+                        : "Save Recovery Question"}
+                    </button>
+                  </div>
+                </form>
+              )}
             </section>
           </div>
         </>

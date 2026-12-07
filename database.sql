@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1
--- Generation Time: Dec 02, 2026 at 01:22 AM
+-- Generation Time: Dec 07, 2026 at 07:08 AM
 -- Server version: 10.4.32-MariaDB
 -- PHP Version: 8.2.12
 
@@ -44,6 +44,25 @@ INSERT INTO `notes` (`id`, `title`, `created_at`) VALUES
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `password_recoveries`
+--
+
+CREATE TABLE `password_recoveries` (
+  `id` int(11) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `token_hash` char(64) NOT NULL,
+  `answer_attempts` tinyint(3) UNSIGNED NOT NULL DEFAULT 0,
+  `otp_hash` varchar(255) DEFAULT NULL,
+  `otp_expires_at` datetime DEFAULT NULL,
+  `otp_attempts` tinyint(3) UNSIGNED NOT NULL DEFAULT 0,
+  `otp_verified_at` datetime DEFAULT NULL,
+  `expires_at` datetime NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `password_resets`
 --
 
@@ -54,6 +73,28 @@ CREATE TABLE `password_resets` (
   `expires_at` datetime NOT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `security_questions`
+--
+
+CREATE TABLE `security_questions` (
+  `user_id` int(11) NOT NULL,
+  `question` varchar(255) NOT NULL,
+  `answer_hash` varchar(255) NOT NULL,
+  `failed_attempts` tinyint(3) UNSIGNED NOT NULL DEFAULT 0,
+  `locked_until` datetime DEFAULT NULL,
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Dumping data for table `security_questions`
+--
+
+INSERT INTO `security_questions` (`user_id`, `question`, `answer_hash`, `failed_attempts`, `locked_until`, `updated_at`) VALUES
+(4, 'What was the name of your first school?', '$2y$10$QgushNSjCJwpEF1tlFTskeNmK6MYFHt3xSgCkxKdrnvmKPfqFdbZW', 0, NULL, '2026-12-07 06:01:08');
 
 -- --------------------------------------------------------
 
@@ -237,12 +278,12 @@ CREATE TABLE `users` (
 --
 
 INSERT INTO `users` (`id`, `full_name`, `email`, `password`, `role`, `status`, `created_at`) VALUES
-(1, 'Alex Tutee', 'tutee@ismeye.site', '$2y$10$s/AKAvMWTzQIqhs5HDzFxOaWKYRe.xMSFi.RvSfqExwesJJKm4Rc2', 'tutee', 'active', '2026-11-24 08:58:19'),
-(2, 'Jamie Tutor', 'tutor1@ismeye.site', '$2y$10$tnUONjSPjHh0VjfXCSJvKOc27Bny5SlHrzJBHPhRu3n5vRWRl14au', 'tutor', 'active', '2026-11-24 08:58:19'),
-(3, 'Taylor Tutor', 'tutor2@ismeye.site', '$2y$10$GRGshKTLdZLocU3LqxkrAuFeTt4ZWsVRuBstBIxRFkOGA.6d5T0ce', 'tutor', 'active', '2026-11-24 08:58:19'),
-(4, 'Morgan Adviser', 'adviser@ismeye.site', '$2y$10$XoRFsAxO9Tt2nW504jdCZu2P0YA07QMMa.lpeq8RpV1x0Q9vX9m3W', 'adviser', 'active', '2026-11-24 08:58:19'),
-(5, 'Test Student', 'teststudent@ismeye.site', '$2y$10$1cyvLdhmTDucvftZ7m743emhAoJ3rjfhhLNUwdP8wIYsFenyGoXCS', 'tutee', 'active', '2026-11-24 09:19:21'),
-(6, 'Test Tutor', 'testtutor@ismeye.site', '$2y$10$9FBa0e6eU2P8IIw7WT903OzzLlCgfG2/qBoxjCy6gk381ilASyQRK', 'tutor', 'deactivated', '2026-11-24 09:45:13');
+(1, 'Alex Tutee', 'tutee@acadlink.com', '$2y$10$s/AKAvMWTzQIqhs5HDzFxOaWKYRe.xMSFi.RvSfqExwesJJKm4Rc2', 'tutee', 'active', '2026-11-24 08:58:19'),
+(2, 'Jamie Tutor', 'tutor1@acadlink.com', '$2y$10$tnUONjSPjHh0VjfXCSJvKOc27Bny5SlHrzJBHPhRu3n5vRWRl14au', 'tutor', 'active', '2026-11-24 08:58:19'),
+(3, 'Taylor Tutor', 'tutor2@acadlink.com', '$2y$10$GRGshKTLdZLocU3LqxkrAuFeTt4ZWsVRuBstBIxRFkOGA.6d5T0ce', 'tutor', 'active', '2026-11-24 08:58:19'),
+(4, 'Morgan Adviser', 'adviser@acadlink.com', '$2y$10$fmoFHx4frCLX5LZN3XIMPemlqOz6j1pHVzENVHYvER7/AbCJyjKSi', 'adviser', 'active', '2026-11-24 08:58:19'),
+(5, 'Test Student', 'teststudent@acadlink.com', '$2y$10$1cyvLdhmTDucvftZ7m743emhAoJ3rjfhhLNUwdP8wIYsFenyGoXCS', 'tutee', 'active', '2026-11-24 09:19:21'),
+(6, 'Test Tutor', 'testtutor@acadlink.com', '$2y$10$9FBa0e6eU2P8IIw7WT903OzzLlCgfG2/qBoxjCy6gk381ilASyQRK', 'tutor', 'deactivated', '2026-11-24 09:45:13');
 
 --
 -- Indexes for dumped tables
@@ -255,12 +296,26 @@ ALTER TABLE `notes`
   ADD PRIMARY KEY (`id`);
 
 --
+-- Indexes for table `password_recoveries`
+--
+ALTER TABLE `password_recoveries`
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `unique_user_recovery` (`user_id`),
+  ADD UNIQUE KEY `unique_recovery_token_hash` (`token_hash`);
+
+--
 -- Indexes for table `password_resets`
 --
 ALTER TABLE `password_resets`
   ADD PRIMARY KEY (`id`),
   ADD UNIQUE KEY `unique_user_reset` (`user_id`),
   ADD UNIQUE KEY `unique_token_hash` (`token_hash`);
+
+--
+-- Indexes for table `security_questions`
+--
+ALTER TABLE `security_questions`
+  ADD PRIMARY KEY (`user_id`);
 
 --
 -- Indexes for table `sessions`
@@ -326,6 +381,12 @@ ALTER TABLE `notes`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 
 --
+-- AUTO_INCREMENT for table `password_recoveries`
+--
+ALTER TABLE `password_recoveries`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
+
+--
 -- AUTO_INCREMENT for table `password_resets`
 --
 ALTER TABLE `password_resets`
@@ -378,10 +439,22 @@ ALTER TABLE `users`
 --
 
 --
+-- Constraints for table `password_recoveries`
+--
+ALTER TABLE `password_recoveries`
+  ADD CONSTRAINT `fk_password_recoveries_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE;
+
+--
 -- Constraints for table `password_resets`
 --
 ALTER TABLE `password_resets`
   ADD CONSTRAINT `fk_password_resets_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE;
+
+--
+-- Constraints for table `security_questions`
+--
+ALTER TABLE `security_questions`
+  ADD CONSTRAINT `fk_security_questions_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE;
 
 --
 -- Constraints for table `sessions`

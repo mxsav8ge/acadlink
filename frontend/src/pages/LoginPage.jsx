@@ -131,21 +131,21 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onToast }) {
                 <span className="demo-account-avatar">A</span>
                 <span>
                   <strong>Alex · Tutee</strong>
-                  <small>tutee@ismeye.site</small>
+                  <small>tutee@acadlink.com</small>
                 </span>
               </div>
               <div className="demo-account-item">
                 <span className="demo-account-avatar">J</span>
                 <span>
                   <strong>Jamie · Tutor</strong>
-                  <small>tutor1@ismeye.site</small>
+                  <small>tutor1@acadlink.com</small>
                 </span>
               </div>
               <div className="demo-account-item">
                 <span className="demo-account-avatar">M</span>
                 <span>
                   <strong>Morgan · Adviser</strong>
-                  <small>adviser@ismeye.site</small>
+                  <small>adviser@acadlink.com</small>
                 </span>
               </div>
             </div>

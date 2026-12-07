@@ -8,6 +8,10 @@ export default function RegisterPage({ onRegisterSuccess, onNavigate, onToast })
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("tutee");
   const [password, setPassword] = useState("");
+  const [securityQuestion, setSecurityQuestion] = useState(
+    "What was the name of your first school?",
+  );
+  const [securityAnswer, setSecurityAnswer] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -27,6 +31,8 @@ export default function RegisterPage({ onRegisterSuccess, onNavigate, onToast })
         email,
         password,
         role,
+        security_question: securityQuestion,
+        security_answer: securityAnswer,
       });
 
       const successMsg =
@@ -36,6 +42,7 @@ export default function RegisterPage({ onRegisterSuccess, onNavigate, onToast })
       setFullName("");
       setEmail("");
       setPassword("");
+      setSecurityAnswer("");
       setRole("tutee");
       onRegisterSuccess(successMsg);
     } catch (err) {
@@ -153,6 +160,39 @@ export default function RegisterPage({ onRegisterSuccess, onNavigate, onToast })
                 </div>
                 <small>At least 8 characters.</small>
               </div>
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="register-security-question">
+                Password recovery question
+              </label>
+              <select
+                id="register-security-question"
+                value={securityQuestion}
+                onChange={(e) => setSecurityQuestion(e.target.value)}
+                required
+              >
+                <option>What was the name of your first school?</option>
+                <option>What city were you born in?</option>
+                <option>What was the name of your first pet?</option>
+                <option>What is your mother's maiden name?</option>
+              </select>
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="register-security-answer">Your answer</label>
+              <input
+                id="register-security-answer"
+                type="text"
+                placeholder="Enter an answer you will remember"
+                value={securityAnswer}
+                onChange={(e) => setSecurityAnswer(e.target.value)}
+                minLength={2}
+                maxLength={200}
+                autoComplete="off"
+                required
+              />
+              <small>Your answer will be stored as a secure hash.</small>
             </div>
 
             <button type="submit" className="primary-button" disabled={loading}>

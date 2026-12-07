@@ -37,7 +37,7 @@ flowchart LR
 ```
 
 ### End-to-End Workflow
-1. **Authentication & Routing:** Users land on the homepage (`/`), register or sign in (`/login`, `/register`), or recover access via email (`/forgot-password`, `/reset-password?token=...`). Sessions persist via PHP sessions (`api/me.php`).
+1. **Authentication & Routing:** Users land on the homepage (`/`), register or sign in (`/login`, `/register`), or recover access at `/forgot-password` using their configured security question and a short-lived demo OTP. Sessions persist via PHP sessions (`api/me.php`).
 2. **Tutor Setup:** Tutors configure their teaching subjects and weekly open time slots (including multi-day ranges, breaks, and day-offs).
 3. **Smart Matching (Tutee):** Tutees enter a subject, date, and time window. PHP queries only active tutors who teach that subject, have an open availability window covering the requested time, and have no overlapping booked sessions.
 4. **Booking & Conflict Prevention:** Tutees confirm and send a request. When the tutor accepts it (either from the request card or directly inside the 1-hour Schedule Calendar timeline), PHP verifies no schedule conflict exists for either user and creates a `scheduled` session.
@@ -49,9 +49,9 @@ flowchart LR
 
 | Role | What They Can Do |
 | --- | --- |
-| **Tutee** | Search matched tutors by subject and schedule, send and cancel tutoring requests, view their own requests and sessions (Cards/Table), submit one-time 1–5 star feedback for completed sessions, and reset forgotten passwords via email. |
-| **Tutor** | Manage their profile, teaching subjects, and weekly availability (add/edit/delete slots, block breaks, mark day off), view an interactive Schedule Calendar & 1-hour timeline, accept or decline incoming requests, view booked sessions and received feedback, and reset forgotten passwords via email. |
-| **Adviser** | Monitor all tutoring sessions across the platform (Cards/Table), view session feedback and tutoring activity, deactivate tutor accounts, and reset forgotten passwords via email. |
+| **Tutee** | Search matched tutors by subject and schedule, send and cancel tutoring requests, view their own requests and sessions (Cards/Table), submit one-time 1–5 star feedback for completed sessions, and recover a forgotten password using their configured security question and demo OTP. |
+| **Tutor** | Manage their profile, teaching subjects, and weekly availability (add/edit/delete slots, block breaks, mark day off), view an interactive Schedule Calendar & 1-hour timeline, accept or decline incoming requests, view booked sessions and received feedback, and recover a forgotten password using their configured security question and demo OTP. |
+| **Adviser** | Monitor all tutoring sessions across the platform (Cards/Table), view session feedback and tutoring activity, deactivate tutor accounts, and recover a forgotten password using their configured security question and demo OTP. |
 
 ---
 
@@ -66,7 +66,8 @@ flowchart LR
 | **Tutoring Requests** | `id`, `tutee_id`, `tutor_id`, `subject`, `preferred_date`, `preferred_start_time`, `preferred_end_time`, `status`, `created_at` |
 | **Sessions** | `id`, `request_id`, `tutor_id`, `tutee_id`, `session_date`, `start_time`, `end_time`, `status`, `created_at` |
 | **Session Feedback** | `id`, `session_id`, `tutee_id`, `rating`, `comment`, `created_at` |
-| **Password Resets** | `id`, `user_id`, `token_hash`, `expires_at`, `created_at` |
+| **Security Questions** | `user_id`, `question`, `answer_hash`, `failed_attempts`, `locked_until` |
+| **Password Recoveries** | `id`, `user_id`, `token_hash`, `otp_hash`, `otp_expires_at`, `otp_verified_at`, `expires_at` |
 
 ---
 
@@ -83,7 +84,7 @@ Enforcing these checks in PHP (not only in React) guarantees that double-booking
 
 ## Additional Features
 
-- **Forgot & Reset Password:** Registered users can request a secure, time-limited, single-use password reset link delivered over authenticated SMTP and set a new password in React (`/forgot-password` → `/reset-password`). Configure `smtp_host`, `smtp_port`, `smtp_encryption`, `smtp_username`, `smtp_password`, `smtp_from_email`, and `smtp_from_name` in the server's `config.php`; for Gmail, use an app password and a sender address authorized for that account.
+- **Forgot & Reset Password:** Users verify their registered email, answer their configured security question, enter a random six-digit OTP, then set a new password. Security answers and OTPs are stored as password hashes; OTPs expire after five minutes, are single-use, and recovery attempts are rate-limited with a temporary account lock. The OTP is displayed in the browser for this demonstration, so this is not production-grade account recovery. Security questions are weaker than email or another independent verification method.
 - **Interactive Schedule Calendar & Break Management:** Tutors can view a month calendar with 1-hour day slots showing available hours, breaks, pending requests (with inline Accept), and booked sessions, plus multi-day slot/break modals and one-click Day Off.
 - **Flexible Session Views & Global Toasts:** Sessions support Cards (default) and Table views with status filtering and sorting, paired with global toast notifications across all actions.
 
@@ -103,9 +104,11 @@ Enforcing these checks in PHP (not only in React) guarantees that double-booking
 10. Feedback ratings must be between 1 and 5.
 11. Each session can only receive one feedback submission.
 12. Feedback cannot be submitted for cancelled or unfinished sessions.
-13. All registered users can request a password reset using their registered email address.
-14. Password reset links must use secure hashed tokens and expire after 30 minutes.
-15. Each password reset token can only be used once.
+13. Users must configure a security question before password recovery; new users do so during registration and existing users can configure it in Profile Settings.
+14. Security answers are stored as password hashes and are never returned by the API.
+15. Recovery tokens expire after ten minutes; demo OTPs expire after five minutes, are stored as hashes, and can only be verified once.
+16. Five failed recovery attempts lock recovery for that account for fifteen minutes.
+17. A password change consumes the recovery session.
 
 ---
 
@@ -118,13 +121,15 @@ it304-3d-labis-mica-joy/
 │   │   ├── .htaccess
 │   │   ├── auth.php              # Session & role guards
 │   │   ├── db.php                # PDO connection & JSON helpers
-│   │   └── mailer.php            # SMTP password reset delivery
+│   │   └── recovery.php          # Security question and attempt helpers
 │   ├── config.local.example.php  # Copy to config.local.php (gitignored)
 │   ├── adviser.php
 │   ├── forgot-password.php
 │   ├── health.php
 │   ├── login.php / logout.php / me.php / register.php
 │   ├── reset-password.php
+│   ├── security-question.php
+│   ├── verify-recovery-otp.php / verify-security-answer.php
 │   ├── session-feedback.php
 │   ├── sessions.php
 │   ├── tutor-availability.php
@@ -151,10 +156,11 @@ it304-3d-labis-mica-joy/
 ## Running Locally (XAMPP + Vite)
 
 1. Start **Apache** and **MySQL** in XAMPP.
-2. In **phpMyAdmin** (`http://localhost/phpmyadmin`), create database `it304_local` and import `database.sql`.
-3. Copy `api/config.local.example.php` to `api/config.local.php`, then set the database and SMTP credentials.
-4. Verify the API at `http://localhost/it304-3d-labis-mica-joy/api/health.php` (should return `"db":"ok"`).
-5. Run the frontend:
+2. For a new installation, create database `it304_local` and import `database.sql` in **phpMyAdmin** (`http://localhost/phpmyadmin`). For an existing installation, do not re-import the full dump.
+3. Copy `api/config.local.example.php` to `api/config.local.php`, then set the database credentials.
+4. For an existing installation, select its database in phpMyAdmin and run only the two `CREATE TABLE IF NOT EXISTS` statements under **Password recovery schema** in `database.sql`. Existing users should sign in and configure a recovery question in **Profile Settings**.
+5. Verify the API at `http://localhost/it304-3d-labis-mica-joy/api/health.php` (should return `"db":"ok"`).
+6. Run the frontend:
    ```bash
    cd frontend
    npm install
