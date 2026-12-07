@@ -83,7 +83,7 @@ Enforcing these checks in PHP (not only in React) guarantees that double-booking
 
 ## Additional Features
 
-- **Forgot & Reset Password:** Registered users can request a secure, time-limited, single-use password reset link delivered through PHP `mail()` and set a new password in React (`/forgot-password` → `/reset-password`). The hosting provider must have outbound mail configured; no Composer package is required.
+- **Forgot & Reset Password:** Registered users can request a secure, time-limited, single-use password reset link delivered over authenticated SMTP and set a new password in React (`/forgot-password` → `/reset-password`). Configure `smtp_host`, `smtp_port`, `smtp_encryption`, `smtp_username`, `smtp_password`, `smtp_from_email`, and `smtp_from_name` in the server's `config.php`; for Gmail, use an app password and a sender address authorized for that account.
 - **Interactive Schedule Calendar & Break Management:** Tutors can view a month calendar with 1-hour day slots showing available hours, breaks, pending requests (with inline Accept), and booked sessions, plus multi-day slot/break modals and one-click Day Off.
 - **Flexible Session Views & Global Toasts:** Sessions support Cards (default) and Table views with status filtering and sorting, paired with global toast notifications across all actions.
 
@@ -118,7 +118,7 @@ it304-3d-labis-mica-joy/
 │   │   ├── .htaccess
 │   │   ├── auth.php              # Session & role guards
 │   │   ├── db.php                # PDO connection & JSON helpers
-│   │   └── mailer.php            # PHP mail() password reset delivery
+│   │   └── mailer.php            # SMTP password reset delivery
 │   ├── config.local.example.php  # Copy to config.local.php (gitignored)
 │   ├── adviser.php
 │   ├── forgot-password.php
@@ -152,7 +152,7 @@ it304-3d-labis-mica-joy/
 
 1. Start **Apache** and **MySQL** in XAMPP.
 2. In **phpMyAdmin** (`http://localhost/phpmyadmin`), create database `it304_local` and import `database.sql`.
-3. Copy `api/config.local.example.php` to `api/config.local.php`.
+3. Copy `api/config.local.example.php` to `api/config.local.php`, then set the database and SMTP credentials.
 4. Verify the API at `http://localhost/it304-3d-labis-mica-joy/api/health.php` (should return `"db":"ok"`).
 5. Run the frontend:
    ```bash
