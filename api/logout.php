@@ -1,9 +1,20 @@
 
 <?php
-require __DIR__ . '/lib/db.php';
+require __DIR__ . '/lib/auth.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     json_out(['error' => 'Method not allowed'], 405);
+}
+
+// Expo clients revoke their bearer token instead of using a PHP session.
+$token = get_bearer_token();
+if ($token !== null) {
+    $stmt = db()->prepare(
+        'DELETE FROM user_tokens WHERE token_hash = ?'
+    );
+    $stmt->execute([hash('sha256', $token)]);
+
+    json_out(['message' => 'Logout successful']);
 }
 
 session_start();

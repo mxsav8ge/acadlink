@@ -33,10 +33,12 @@ if ($method === 'PATCH') {
     );
     $stmt->execute([$fullName, $user['id']]);
 
-    if (session_status() !== PHP_SESSION_ACTIVE) {
-        session_start();
+    if (get_bearer_token() === null) {
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            session_start();
+        }
+        $_SESSION['full_name'] = $fullName;
     }
-    $_SESSION['full_name'] = $fullName;
 
     json_out([
         'message' => 'Profile updated successfully',

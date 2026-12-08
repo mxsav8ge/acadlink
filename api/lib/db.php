@@ -53,6 +53,28 @@ function json_in(): array {
     return is_array($data) ? $data : [];
 }
 
+function configure_api_cors(): void {
+    $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+
+    if (preg_match('#^http://(localhost|127\.0\.0\.1):\d+$#', $origin)) {
+        header('Access-Control-Allow-Origin: ' . $origin);
+        header('Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS');
+        header('Access-Control-Allow-Headers: Content-Type, Authorization');
+        header('Vary: Origin');
+
+        if (strtolower($_SERVER['HTTP_ACCESS_CONTROL_REQUEST_PRIVATE_NETWORK'] ?? '') === 'true') {
+            header('Access-Control-Allow-Private-Network: true');
+        }
+    }
+
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') {
+        http_response_code(204);
+        exit;
+    }
+}
+
+configure_api_cors();
+
 // Turn any uncaught error into a JSON 500. The details go to the PHP error log
 // (on the server: your private log page), not to the browser.
 set_exception_handler(function (Throwable $e) {

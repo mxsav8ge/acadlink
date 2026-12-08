@@ -1,43 +1,12 @@
 
 <?php
 require __DIR__ . '/lib/auth.php';
+require_once __DIR__ . '/lib/session-service.php';
 
 $user = require_auth();
 $pdo = db();
 
 $method = $_SERVER['REQUEST_METHOD'];
-
-// Helper: Check whether a tutor matches the requested schedule
-function findMatchingTutor($pdo, $tutorId, $subject, $date, $start, $end) {
-    $day = date('l', strtotime($date));
-
-    $stmt = $pdo->prepare(
-        "SELECT u.id
-         FROM users u
-         JOIN tutor_profiles tp ON tp.user_id = u.id
-         JOIN tutor_subjects ts ON ts.tutor_profile_id = tp.id
-         JOIN tutor_availability ta ON ta.tutor_profile_id = tp.id
-         WHERE u.id = ?
-         AND u.role = 'tutor'
-         AND u.status = 'active'
-         AND tp.status = 'active'
-         AND LOWER(ts.subject) = LOWER(?)
-         AND ta.available_day = ?
-         AND ta.start_time <= ?
-         AND ta.end_time >= ?
-         LIMIT 1"
-    );
-
-    $stmt->execute([
-        $tutorId,
-        $subject,
-        $day,
-        $start,
-        $end
-    ]);
-
-    return (bool) $stmt->fetch();
-}
 
 // GET: Search matching tutors or view requests
 if ($method === 'GET') {
@@ -234,6 +203,69 @@ if ($method === 'POST') {
     ], 201);
 }
 
+// DELETE: Remove a request without a booked session
+if ($method === 'DELETE') {
+    if ($user['role'] !== 'tutee') {
+        json_out(['error' => 'Only tutees can delete their requests'], 403);
+    }
+
+    $requestId = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT);
+    if (!$requestId || $requestId < 1) {
+        json_out(['error' => 'A valid request ID is required'], 422);
+    }
+
+    try {
+        $pdo->beginTransaction();
+        $stmt = $pdo->prepare(
+            'SELECT id, tutee_id, status
+             FROM tutoring_requests
+             WHERE id = ?
+             FOR UPDATE'
+        );
+        $stmt->execute([$requestId]);
+        $request = $stmt->fetch();
+
+        if (!$request) {
+            $pdo->rollBack();
+            json_out(['error' => 'Tutoring request not found'], 404);
+        }
+
+        if ((int) $request['tutee_id'] !== (int) $user['id']) {
+            $pdo->rollBack();
+            json_out(['error' => 'You cannot delete this request'], 403);
+        }
+
+        if ($request['status'] === 'accepted') {
+            $pdo->rollBack();
+            json_out(['error' => 'Accepted requests cannot be deleted'], 409);
+        }
+
+        $stmt = $pdo->prepare(
+            'SELECT id FROM sessions WHERE request_id = ? LIMIT 1'
+        );
+        $stmt->execute([$requestId]);
+        if ($stmt->fetch()) {
+            $pdo->rollBack();
+            json_out(['error' => 'Requests with session history cannot be deleted'], 409);
+        }
+
+        $stmt = $pdo->prepare(
+            'DELETE FROM tutoring_requests WHERE id = ?'
+        );
+        $stmt->execute([$requestId]);
+        $pdo->commit();
+
+        json_out(['message' => 'Tutoring request deleted successfully']);
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+
+        error_log($e->getMessage());
+        json_out(['error' => 'Unable to delete tutoring request'], 500);
+    }
+}
+
 // PATCH: Accept, decline, or cancel a request
 if ($method === 'PATCH') {
     $data = json_in();
@@ -291,79 +323,13 @@ if ($method === 'PATCH') {
                 json_out(['message' => 'Request declined successfully']);
             }
 
-            // Lock the tutor account while checking for booking conflicts
-            $stmt = $pdo->prepare(
-                'SELECT id FROM users WHERE id = ? FOR UPDATE'
-            );
-            $stmt->execute([$user['id']]);
-
-            // Recheck availability before accepting
-            if (!findMatchingTutor(
-                $pdo,
-                (int) $user['id'],
-                $request['subject'],
-                $request['preferred_date'],
-                $request['preferred_start_time'],
-                $request['preferred_end_time']
-            )) {
-                $pdo->rollBack();
-                json_out(['error' => 'Tutor availability no longer matches this request'], 409);
-            }
-
-            // Check tutor and tutee session conflicts again
-            $stmt = $pdo->prepare(
-                "SELECT id FROM sessions
-                 WHERE (tutor_id = ? OR tutee_id = ?)
-                 AND session_date = ?
-                 AND status = 'scheduled'
-                 AND start_time < ?
-                 AND end_time > ?
-                 LIMIT 1"
-            );
-
-            $stmt->execute([
-                $user['id'],
-                $request['tutee_id'],
-                $request['preferred_date'],
-                $request['preferred_end_time'],
-                $request['preferred_start_time']
-            ]);
-
-            if ($stmt->fetch()) {
-                $pdo->rollBack();
-                json_out(['error' => 'A booking conflict was found'], 409);
-            }
-
-            // Accept request
-            $stmt = $pdo->prepare(
-                "UPDATE tutoring_requests
-                 SET status = 'accepted'
-                 WHERE id = ?"
-            );
-            $stmt->execute([$requestId]);
-
-            // Automatically create the tutoring session
-            $stmt = $pdo->prepare(
-                "INSERT INTO sessions
-                 (request_id, tutor_id, tutee_id, session_date,
-                  start_time, end_time, status)
-                 VALUES (?, ?, ?, ?, ?, ?, 'scheduled')"
-            );
-
-            $stmt->execute([
-                $requestId,
-                $request['tutor_id'],
-                $request['tutee_id'],
-                $request['preferred_date'],
-                $request['preferred_start_time'],
-                $request['preferred_end_time']
-            ]);
+            $sessionId = createSessionForRequest($pdo, $request);
 
             $pdo->commit();
 
             json_out([
                 'message' => 'Request accepted and tutoring session created',
-                'session_id' => (int) $pdo->lastInsertId()
+                'session_id' => $sessionId
             ]);
         }
 
@@ -387,6 +353,11 @@ if ($method === 'PATCH') {
             json_out(['message' => 'Request cancelled successfully']);
         }
 
+    } catch (DomainException $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        json_out(['error' => $e->getMessage()], 409);
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();

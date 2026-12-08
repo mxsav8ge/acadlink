@@ -75,4 +75,63 @@ if ($method === 'POST' || $method === 'PUT') {
     ]);
 }
 
+if ($method === 'DELETE') {
+    $pdo = db();
+
+    try {
+        $pdo->beginTransaction();
+        $stmt = $pdo->prepare(
+            'SELECT id FROM users WHERE id = ? FOR UPDATE'
+        );
+        $stmt->execute([$user['id']]);
+        $stmt->fetch();
+
+        $stmt = $pdo->prepare(
+            'SELECT id FROM tutor_profiles WHERE user_id = ? FOR UPDATE'
+        );
+        $stmt->execute([$user['id']]);
+        $profile = $stmt->fetch();
+
+        if (!$profile) {
+            $pdo->rollBack();
+            json_out(['error' => 'Tutor profile not found'], 404);
+        }
+
+        $stmt = $pdo->prepare(
+            "SELECT id FROM tutoring_requests
+             WHERE tutor_id = ? AND status = 'pending'
+             LIMIT 1"
+        );
+        $stmt->execute([$user['id']]);
+        if ($stmt->fetch()) {
+            $pdo->rollBack();
+            json_out(['error' => 'Resolve pending requests before deleting your profile'], 409);
+        }
+
+        $stmt = $pdo->prepare(
+            "SELECT id FROM sessions
+             WHERE tutor_id = ? AND status = 'scheduled'
+             LIMIT 1"
+        );
+        $stmt->execute([$user['id']]);
+        if ($stmt->fetch()) {
+            $pdo->rollBack();
+            json_out(['error' => 'Complete or cancel scheduled sessions before deleting your profile'], 409);
+        }
+
+        $stmt = $pdo->prepare('DELETE FROM tutor_profiles WHERE id = ?');
+        $stmt->execute([$profile['id']]);
+        $pdo->commit();
+
+        json_out(['message' => 'Tutor profile deleted successfully']);
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+
+        error_log($e->getMessage());
+        json_out(['error' => 'Unable to delete tutor profile'], 500);
+    }
+}
+
 json_out(['error' => 'Method not allowed'], 405);

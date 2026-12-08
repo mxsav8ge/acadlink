@@ -49,8 +49,8 @@ flowchart LR
 
 | Role | What They Can Do |
 | --- | --- |
-| **Tutee** | Search matched tutors by subject and schedule, send and cancel tutoring requests, view their own requests and sessions (Cards/Table), submit one-time 1–5 star feedback for completed sessions, and recover a forgotten password using their configured security question and demo OTP. |
-| **Tutor** | Manage their profile, teaching subjects, and weekly availability (add/edit/delete slots, block breaks, mark day off), view an interactive Schedule Calendar & 1-hour timeline, accept or decline incoming requests, view booked sessions and received feedback, and recover a forgotten password using their configured security question and demo OTP. |
+| **Tutee** | Search matched tutors by subject and schedule, send/cancel requests and delete requests that have no session history, view their own requests and sessions (Cards/Table), update session status, submit one-time 1–5 star feedback for completed sessions, and recover a forgotten password using their configured security question and demo OTP. |
+| **Tutor** | Create, update, and delete their profile; manage weekly availability (add/edit/delete slots, block breaks, mark day off); accept or decline incoming requests; update session status or remove a scheduled session; view received feedback; and recover a forgotten password using their configured security question and demo OTP. |
 | **Adviser** | Monitor all tutoring sessions across the platform (Cards/Table), view session feedback and tutoring activity, deactivate tutor accounts, and recover a forgotten password using their configured security question and demo OTP. |
 
 ---
@@ -109,6 +109,8 @@ Enforcing these checks in PHP (not only in React) guarantees that double-booking
 15. Recovery tokens expire after ten minutes; demo OTPs expire after five minutes, are stored as hashes, and can only be verified once.
 16. Five failed recovery attempts lock recovery for that account for fifteen minutes.
 17. A password change consumes the recovery session.
+18. Tutor profiles cannot be deleted while requests are pending or sessions are scheduled; deleting a profile also removes its subjects and availability.
+19. Requests with session history cannot be deleted. Deleting a scheduled session cancels its request, while sessions with feedback cannot be deleted.
 
 ---
 
@@ -119,7 +121,7 @@ it304-3d-labis-mica-joy/
 ├── api/
 │   ├── lib/                      # Internal PHP helpers (blocked via .htaccess)
 │   │   ├── .htaccess
-│   │   ├── auth.php              # Session & role guards
+│   │   ├── auth.php              # Session, bearer-token & role guards
 │   │   ├── db.php                # PDO connection & JSON helpers
 │   │   └── recovery.php          # Security question and attempt helpers
 │   ├── config.local.example.php  # Copy to config.local.php (gitignored)
@@ -127,6 +129,7 @@ it304-3d-labis-mica-joy/
 │   ├── forgot-password.php
 │   ├── health.php
 │   ├── login.php / logout.php / me.php / register.php
+│   ├── mobile-login.php          # Bearer-token login for Expo
 │   ├── reset-password.php
 │   ├── security-question.php
 │   ├── verify-recovery-otp.php / verify-security-answer.php
@@ -146,6 +149,7 @@ it304-3d-labis-mica-joy/
 │   │   ├── App.jsx               # URL router + role dashboards
 │   │   └── App.css
 │   └── dist/                     # Built production bundle (committed for deploy)
+├── mobile/                       # React Native app for Expo Go
 ├── database.sql                  # Schema + sample data
 ├── PROJECT.md
 └── README.md
@@ -156,9 +160,9 @@ it304-3d-labis-mica-joy/
 ## Running Locally (XAMPP + Vite)
 
 1. Start **Apache** and **MySQL** in XAMPP.
-2. For a new installation, create database `it304_local` and import `database.sql` in **phpMyAdmin** (`http://localhost/phpmyadmin`). For an existing installation, do not re-import the full dump.
+2. Create database `it304_local` and import `database.sql` in **phpMyAdmin** (`http://localhost/phpmyadmin`). The dump is safe to import repeatedly against the same schema: table creation is guarded and sample rows use `INSERT IGNORE`.
 3. Copy `api/config.local.example.php` to `api/config.local.php`, then set the database credentials.
-4. For an existing installation, select its database in phpMyAdmin and run only the two `CREATE TABLE IF NOT EXISTS` statements under **Password recovery schema** in `database.sql`. Existing users should sign in and configure a recovery question in **Profile Settings**.
+4. Re-importing the dump does not alter existing tables or overwrite existing rows. For an older installation, import the updated file to create missing tables such as `user_tokens`; existing users can then sign in and configure a recovery question in **Profile Settings**.
 5. Verify the API at `http://localhost/it304-3d-labis-mica-joy/api/health.php` (should return `"db":"ok"`).
 6. Run the frontend:
    ```bash
@@ -167,3 +171,34 @@ it304-3d-labis-mica-joy/
    npm run dev
    ```
    Before pushing to `dev`, always run `npm run build` inside `frontend/` and commit `frontend/dist`.
+
+## Run the Expo Client
+
+The Expo client follows the Vite app's role-based workflows for tutees, tutors, and advisers. It includes tutor search and requests, session management and feedback, tutor subjects and availability, adviser tutor management, profile/recovery settings, and password recovery.
+
+To preview the responsive client in a desktop browser:
+
+```powershell
+cd mobile
+npm.cmd install
+npm.cmd run web
+```
+
+Open the localhost URL printed by Expo. Enter the PHP API URL using the computer's LAN IP (for example `http://192.168.1.20/it304-3d-labis-mica-joy/api`); the Expo web preview uses localhost while the PHP API must use the computer's IP.
+
+## Run on a Phone with Expo Go
+
+The mobile app is a React Native Expo client. It uses the existing PHP/MySQL API and does not require Laravel.
+
+1. Start **Apache** and **MySQL** in XAMPP. Import the updated `database.sql` to add the `user_tokens` table required for mobile sign-in.
+2. Connect your phone and computer to the same Wi-Fi. Find the computer's IPv4 address with `ipconfig`.
+3. In a phone browser, verify `http://<COMPUTER-IP>/it304-3d-labis-mica-joy/api/health.php` returns `"db":"ok"`.
+4. In PowerShell, start Expo:
+   ```powershell
+   cd mobile
+   npm.cmd install
+   npx.cmd expo start
+   ```
+5. Scan the QR code with **Expo Go**, then enter the API URL on the sign-in screen, for example `http://192.168.1.20/it304-3d-labis-mica-joy/api`. Use your computer's actual IP; `localhost` on the phone points to the phone itself.
+
+Expo Go connects to Metro; `npx.cmd expo start --tunnel` can help if Metro's QR connection is blocked, but the PHP API must still be reachable from the phone over the network.

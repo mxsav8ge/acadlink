@@ -186,6 +186,32 @@ export default function App() {
   }, [user, activeSection]);
 
   useEffect(() => {
+    if (!user || user.role !== "tutor" || activeSection !== "profile") {
+      return undefined;
+    }
+
+    let active = true;
+    setLoadingTutorProfile(true);
+
+    api.get("tutor-profile.php")
+      .then((result) => {
+        if (!active) return;
+        setTutorProfile(result.profile || null);
+        setTutorBio(result.profile?.bio || "");
+      })
+      .catch((err) => {
+        if (active) setError(err.message);
+      })
+      .finally(() => {
+        if (active) setLoadingTutorProfile(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [user, activeSection]);
+
+  useEffect(() => {
     if (error) {
       pushToast("error", error);
     }
@@ -214,6 +240,7 @@ export default function App() {
   const [requests, setRequests] = useState([]);
   const [loadingRequests, setLoadingRequests] = useState(false);
   const [cancellingRequest, setCancellingRequest] = useState(null);
+  const [deletingRequest, setDeletingRequest] = useState(null);
 
   // Incoming Requests states - Tutor only
   const [incomingRequests, setIncomingRequests] = useState([]);
@@ -232,6 +259,8 @@ export default function App() {
   // Sessions states - Tutee, Tutor, and Adviser
   const [sessions, setSessions] = useState([]);
   const [loadingSessions, setLoadingSessions] = useState(false);
+  const [updatingSession, setUpdatingSession] = useState(null);
+  const [deletingSession, setDeletingSession] = useState(null);
 
   // Feedback states - Tutee, Tutor, Adviser
   const [feedbackSessions, setFeedbackSessions] = useState([]);
@@ -244,6 +273,11 @@ export default function App() {
   // Profile Settings states
   const [profileName, setProfileName] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
+  const [tutorProfile, setTutorProfile] = useState(null);
+  const [tutorBio, setTutorBio] = useState("");
+  const [loadingTutorProfile, setLoadingTutorProfile] = useState(false);
+  const [savingTutorProfile, setSavingTutorProfile] = useState(false);
+  const [deletingTutorProfile, setDeletingTutorProfile] = useState(false);
   const [securityQuestionOptions, setSecurityQuestionOptions] = useState([]);
   const [selectedSecurityQuestion, setSelectedSecurityQuestion] = useState("");
   const [securityAnswer, setSecurityAnswer] = useState("");
@@ -591,6 +625,66 @@ export default function App() {
     }
   }
 
+  async function handleTutorProfileSave(e) {
+    e.preventDefault();
+    const bio = tutorBio.trim();
+
+    if (!bio) {
+      setError("Tutor bio is required.");
+      return;
+    }
+    if (bio.length > 1000) {
+      setError("Tutor bio must not exceed 1000 characters.");
+      return;
+    }
+
+    setError("");
+    setMessage("");
+    setSavingTutorProfile(true);
+
+    try {
+      const result = tutorProfile
+        ? await api.put("tutor-profile.php", { bio })
+        : await api.post("tutor-profile.php", { bio });
+      const refreshed = await api.get("tutor-profile.php");
+      setTutorProfile(refreshed.profile || null);
+      setTutorBio(refreshed.profile?.bio || bio);
+      setMessage(result.message || "Tutor profile saved successfully.");
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setSavingTutorProfile(false);
+    }
+  }
+
+  function handleTutorProfileDelete() {
+    setConfirmDialog({
+      title: "Delete Tutor Profile",
+      description:
+        "Your teaching subjects and availability will be removed. You must resolve pending requests and scheduled sessions first.",
+      confirmLabel: "Delete Profile",
+      cancelLabel: "Keep Profile",
+      danger: true,
+      onConfirm: async () => {
+        setError("");
+        setMessage("");
+        setDeletingTutorProfile(true);
+
+        try {
+          const result = await api.del("tutor-profile.php");
+          setTutorProfile(null);
+          setTutorBio("");
+          setTutorAvailability([]);
+          setMessage(result.message || "Tutor profile deleted.");
+        } catch (e) {
+          setError(e.message);
+        } finally {
+          setDeletingTutorProfile(false);
+        }
+      },
+    });
+  }
+
   async function handleSecurityQuestionSave(e) {
     e.preventDefault();
 
@@ -790,6 +884,35 @@ export default function App() {
     });
   }
 
+  function handleDeleteRequest(requestId) {
+    setConfirmDialog({
+      title: "Delete Tutoring Request",
+      description:
+        "Delete this closed request permanently? Requests linked to sessions cannot be deleted.",
+      confirmLabel: "Delete Request",
+      cancelLabel: "Keep Request",
+      danger: true,
+      onConfirm: async () => {
+        setError("");
+        setMessage("");
+        setDeletingRequest(requestId);
+
+        try {
+          const result = await api.del(
+            `tutoring-requests.php?id=${encodeURIComponent(requestId)}`,
+          );
+          const updated = await api.get("tutoring-requests.php");
+          setRequests(updated.requests || []);
+          setMessage(result.message || "Tutoring request deleted.");
+        } catch (e) {
+          setError(e.message);
+        } finally {
+          setDeletingRequest(null);
+        }
+      },
+    });
+  }
+
   // ACCEPT OR DECLINE REQUEST - TUTOR ONLY
   function handleUpdateRequest(requestId, action) {
     if (user?.role !== "tutor") {
@@ -813,10 +936,12 @@ export default function App() {
         setUpdatingRequest(requestId);
 
         try {
-          const result = await api.patch("tutoring-requests.php", {
-            request_id: requestId,
-            action,
-          });
+          const result = isAccept
+            ? await api.post("sessions.php", { request_id: requestId })
+            : await api.patch("tutoring-requests.php", {
+                request_id: requestId,
+                action,
+              });
 
           setMessage(result.message || `Request ${action}ed successfully.`);
 
@@ -834,6 +959,61 @@ export default function App() {
           setError(e.message);
         } finally {
           setUpdatingRequest(null);
+        }
+      },
+    });
+  }
+
+  async function handleSessionStatusChange(sessionId, status) {
+    setError("");
+    setMessage("");
+    setUpdatingSession(sessionId);
+
+    try {
+      const result = await api.patch("sessions.php", {
+        session_id: sessionId,
+        status,
+      });
+      const updated = await api.get("sessions.php");
+      setSessions(updated.sessions || []);
+      if (status === "cancelled" && user?.role === "tutee") {
+        const requestResult = await api.get("tutoring-requests.php");
+        setRequests(requestResult.requests || []);
+      }
+      setMessage(result.message || "Session updated successfully.");
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setUpdatingSession(null);
+    }
+  }
+
+  function handleDeleteSession(session) {
+    setConfirmDialog({
+      title: "Delete Scheduled Session",
+      description:
+        "This permanently removes the scheduled session and cancels its tutoring request. This cannot be undone.",
+      confirmLabel: "Delete Session",
+      cancelLabel: "Keep Session",
+      danger: true,
+      onConfirm: async () => {
+        setError("");
+        setMessage("");
+        setDeletingSession(session.id);
+
+        try {
+          const result = await api.del(`sessions.php?id=${session.id}`);
+          const [sessionResult, requestResult] = await Promise.all([
+            api.get("sessions.php"),
+            api.get("tutoring-requests.php"),
+          ]);
+          setSessions(sessionResult.sessions || []);
+          setIncomingRequests(requestResult.requests || []);
+          setMessage(result.message || "Session deleted successfully.");
+        } catch (e) {
+          setError(e.message);
+        } finally {
+          setDeletingSession(null);
         }
       },
     });
@@ -1401,13 +1581,26 @@ export default function App() {
 
                     {(request.status === "declined" ||
                       request.status === "cancelled") && (
-                      <button
-                        type="button"
-                        className="btn-slot-add"
-                        onClick={() => changeSection("tutors")}
-                      >
-                        Find Another Tutor <ArrowRight size={13} />
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          className="btn-slot-add"
+                          onClick={() => changeSection("tutors")}
+                        >
+                          Find Another Tutor <ArrowRight size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-incoming-decline"
+                          onClick={() => handleDeleteRequest(request.id)}
+                          disabled={deletingRequest !== null}
+                        >
+                          <Trash2 size={14} />
+                          {deletingRequest === request.id
+                            ? "Deleting..."
+                            : "Delete Request"}
+                        </button>
+                      </>
                     )}
                   </div>
                 </article>
@@ -2786,6 +2979,55 @@ export default function App() {
                           {formatSessionTime(session.end_time)}
                         </span>
                       </div>
+
+                      {session.status === "scheduled" && !isAdviser && (
+                        <div className="incoming-actions">
+                          <button
+                            type="button"
+                            className="btn-incoming-accept"
+                            onClick={() =>
+                              handleSessionStatusChange(session.id, "completed")
+                            }
+                            disabled={
+                              updatingSession !== null || deletingSession !== null
+                            }
+                          >
+                            <Check size={14} />
+                            {updatingSession === session.id
+                              ? "Updating..."
+                              : "Mark Completed"}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-incoming-decline"
+                            onClick={() =>
+                              handleSessionStatusChange(session.id, "cancelled")
+                            }
+                            disabled={
+                              updatingSession !== null || deletingSession !== null
+                            }
+                          >
+                            <X size={14} />
+                            Cancel Session
+                          </button>
+                          {user.role === "tutor" && (
+                            <button
+                              type="button"
+                              className="btn-incoming-decline"
+                              onClick={() => handleDeleteSession(session)}
+                              disabled={
+                                updatingSession !== null ||
+                                deletingSession !== null
+                              }
+                            >
+                              <Trash2 size={14} />
+                              {deletingSession === session.id
+                                ? "Deleting..."
+                                : "Delete"}
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </article>
                   );
                 })}
@@ -3196,6 +3438,81 @@ export default function App() {
                 </div>
               </form>
             </section>
+
+            {user.role === "tutor" && (
+              <section className="profile-security-panel">
+                <div className="profile-edit-header">
+                  <div>
+                    <h2>Tutor Profile</h2>
+                    <p>
+                      {tutorProfile
+                        ? "Update the bio shown to students."
+                        : "Create a profile so students can find and request you."}
+                    </p>
+                  </div>
+                </div>
+
+                {loadingTutorProfile ? (
+                  <p className="profile-security-note">Loading tutor profile...</p>
+                ) : (
+                  <form
+                    className="profile-edit-form"
+                    onSubmit={handleTutorProfileSave}
+                  >
+                    <label className="profile-form-field">
+                      <span>Bio</span>
+                      <textarea
+                        value={tutorBio}
+                        onChange={(e) => setTutorBio(e.target.value)}
+                        maxLength={1000}
+                        rows={4}
+                        required
+                      />
+                      <small>{tutorBio.length}/1000 characters</small>
+                    </label>
+
+                    <div className="profile-form-actions">
+                      {tutorProfile && (
+                        <button
+                          type="button"
+                          className="btn-incoming-decline"
+                          onClick={handleTutorProfileDelete}
+                          disabled={deletingTutorProfile || savingTutorProfile}
+                        >
+                          <Trash2 size={14} />
+                          {deletingTutorProfile ? "Deleting..." : "Delete Profile"}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn-minimal-secondary"
+                        disabled={savingTutorProfile || deletingTutorProfile}
+                        onClick={() => setTutorBio(tutorProfile?.bio || "")}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        className="btn-minimal-primary"
+                        disabled={
+                          loadingTutorProfile ||
+                          savingTutorProfile ||
+                          deletingTutorProfile ||
+                          (tutorProfile && tutorBio.trim() === tutorProfile.bio) ||
+                          (!tutorProfile && !tutorBio.trim())
+                        }
+                      >
+                        {savingTutorProfile
+                          ? "Saving..."
+                          : tutorProfile
+                            ? "Save Bio"
+                            : "Create Profile"}
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </section>
+            )}
 
             <section className="profile-security-panel">
               <div className="profile-edit-header">
